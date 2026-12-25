@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "aurashield-vpn.zip"
+      - ".github/workflows/aurashield-vpn-apk.yml"
     branches:
       - main
   workflow_dispatch:
