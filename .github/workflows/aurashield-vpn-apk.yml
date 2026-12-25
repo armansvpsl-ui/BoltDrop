@@ -1,0 +1,53 @@
+name: AuraShield VPN APK
+
+on:
+  push:
+    paths:
+      - "aurashield-vpn.zip"
+      - ".github/workflows/aurashield-vpn-apk.yml"
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 37
+        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+
+      - name: Extract original project
+        run: |
+          test -f aurashield-vpn.zip
+          mkdir -p build-source
+          unzip -q aurashield-vpn.zip -d build-source
+          test -f build-source/gradlew
+          chmod +x build-source/gradlew
+          keytool -genkeypair -v -keystore build-source/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Build debug APK
+        working-directory: build-source
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AuraShield-VPN-debug-APK
+          path: build-source/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
