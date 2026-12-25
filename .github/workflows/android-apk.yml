@@ -15,6 +15,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Unpack BoltDrop source archive
+        run: |
+          test -f boltdrop.zip
+          unzip -oq boltdrop.zip -d .
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
