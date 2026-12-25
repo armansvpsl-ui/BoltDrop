@@ -24,8 +24,8 @@ jobs:
           # Use Android API 36 while API 37 is unavailable in the stable SDK repository.
           find . \( -name 'build.gradle' -o -name 'build.gradle.kts' \) -type f -print0 |
             xargs -0 -r sed -i -E \
-              -e 's/^(\s*compileSdk\s*=\s*)37\b/\136/' \
-              -e 's/^(\s*targetSdk\s*=\s*)37\b/\136/'
+              -e 's/^\\s*compileSdk\\s*=\\s*37\\b/compileSdk = 36/' \\
+              -e 's/^\\s*targetSdk\\s*=\\s*37\\b/targetSdk = 36/'
           echo "SDK declarations after adjustment:"
           grep -R -n -E 'compileSdk|targetSdk' --include='build.gradle' --include='build.gradle.kts' .
 
