@@ -16,14 +16,18 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Unpack BoltDrop source archive
+        shell: bash
         run: |
+          set -euo pipefail
           test -f boltdrop.zip
           unzip -oq boltdrop.zip -d .
-          # Android API 37 is not available in Google's stable SDK repository yet.
-          # Compile and target API 36 for this build.
-          find . -name 'build.gradle' -o -name 'build.gradle.kts' | while read -r file; do
-            sed -i -E 's/(compileSdk|targetSdk)([[:space:]]*=[[:space:]]*)37/\136\236/g' "$file"
-          done
+          # Use Android API 36 while API 37 is unavailable in the stable SDK repository.
+          find . \( -name 'build.gradle' -o -name 'build.gradle.kts' \) -type f -print0 |
+            xargs -0 -r sed -i -E \
+              -e 's/^(\s*compileSdk\s*=\s*)37\b/\136/' \
+              -e 's/^(\s*targetSdk\s*=\s*)37\b/\136/'
+          echo "SDK declarations after adjustment:"
+          grep -R -n -E 'compileSdk|targetSdk' --include='build.gradle' --include='build.gradle.kts' .
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
