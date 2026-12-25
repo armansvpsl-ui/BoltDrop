@@ -1,0 +1,1 @@
+Upload one Android project ZIP into this folder. Supported formats: Android Gradle projects with gradlew, and Flutter projects with pubspec.yaml plus android/. A push to main automatically starts the Universal APK Builder. Download the APK from the run's Artifacts section.
