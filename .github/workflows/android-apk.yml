@@ -21,11 +21,17 @@ jobs:
           set -euo pipefail
           test -f boltdrop.zip
           unzip -oq boltdrop.zip -d .
-          # Use Android API 36 while API 37 is unavailable in the stable SDK repository.
-          find . \( -name 'build.gradle' -o -name 'build.gradle.kts' \) -type f -print0 |
-            xargs -0 -r sed -i -E \
-              -e 's/^\\s*compileSdk\\s*=\\s*37\\b/compileSdk = 36/' \\
-              -e 's/^\\s*targetSdk\\s*=\\s*37\\b/targetSdk = 36/'
+          # Rewrite only exact API 37 assignments; avoid fragile sed/xargs quoting.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          files = list(Path(".").rglob("build.gradle")) + list(Path(".").rglob("build.gradle.kts"))
+          for path in files:
+              source = path.read_text()
+              updated = re.sub(r"(?m)^(\s*(?:compileSdk|targetSdk)\s*=\s*)37\b", r"\g<1>36", source)
+              if updated != source:
+                  path.write_text(updated)
+          PY
           echo "SDK declarations after adjustment:"
           grep -R -n -E 'compileSdk|targetSdk' --include='build.gradle' --include='build.gradle.kts' .
 
