@@ -1,0 +1,113 @@
+name: Universal APK Builder
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "uploads/**/*.zip"
+      - "uploads/*.zip"
+      - ".github/workflows/universal-apk-builder.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: universal-apk-builder
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select uploaded ZIP
+        id: select
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP_FILE="$(find uploads -maxdepth 1 -type f -iname '*.zip' 2>/dev/null | sort | tail -n 1)"
+          if [ -z "$ZIP_FILE" ]; then
+            echo "::error::No ZIP found. Upload your Android project ZIP into the uploads/ folder."
+            exit 1
+          fi
+          echo "zip_file=$ZIP_FILE" >> "$GITHUB_OUTPUT"
+          echo "Selected: $ZIP_FILE"
+
+      - name: Extract and detect project
+        id: detect
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p work
+          unzip -q "${{ steps.select.outputs.zip_file }}" -d work
+          GRADLEW="$(find work -type f -name gradlew -print -quit)"
+          PUBSPEC="$(find work -type f -name pubspec.yaml -print -quit)"
+          if [ -n "$GRADLEW" ]; then
+            PROJECT_DIR="$(dirname "$GRADLEW")"
+            chmod +x "$GRADLEW"
+            echo "type=gradle" >> "$GITHUB_OUTPUT"
+          elif [ -n "$PUBSPEC" ] && [ -d "$(dirname "$PUBSPEC")/android" ]; then
+            PROJECT_DIR="$(dirname "$PUBSPEC")"
+            echo "type=flutter" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Unsupported ZIP. Expected an Android Gradle project (gradlew) or Flutter project (pubspec.yaml with android/)."
+            echo "ZIP contents:"
+            find work -maxdepth 4 -type f | head -n 100
+            exit 1
+          fi
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Detected project: $PROJECT_DIR"
+
+      - name: Set up Java
+        if: steps.detect.outputs.type == 'gradle'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK platforms
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platform-tools" "platforms;android-34" "platforms;android-35" "platforms;android-36" "platforms;android-37.0" "build-tools;35.0.0" "build-tools;36.0.0" "build-tools;37.0.0"
+
+      - name: Set up Flutter
+        if: steps.detect.outputs.type == 'flutter'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Build native Android APK
+        if: steps.detect.outputs.type == 'gradle'
+        working-directory: ${{ steps.detect.outputs.project_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Build Flutter APK
+        if: steps.detect.outputs.type == 'flutter'
+        working-directory: ${{ steps.detect.outputs.project_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub get
+          flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Universal-Android-APK
+          path: |
+            work/**/build/outputs/apk/**/*.apk
+            work/**/build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
+          retention-days: 14
