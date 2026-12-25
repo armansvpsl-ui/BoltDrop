@@ -47,7 +47,7 @@ jobs:
           if [ "$LICENSE_STATUS" -ne 0 ]; then
             echo "::warning::sdkmanager --licenses returned $LICENSE_STATUS; checking license acceptance during package installation"
           fi
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 --install "platform-tools" "platforms;android-37" "build-tools;37.0.0"
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
 
       - name: Extract original project
         run: |
